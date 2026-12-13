@@ -1,0 +1,36 @@
+site_name: Task Route Builder
+site_description: Turn a task email into three Google Maps driving links.
+site_url: https://johnp1732.github.io/task-route-builder/
+repo_url: https://github.com/JohnP1732/task-route-builder
+repo_name: task-route-builder
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: red
+      accent: red
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: red
+      accent: red
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - content.code.copy
+
+nav:
+  - Home: index.md
+  - User guide: user-guide.md
+  - How it works: how-it-works.md
+  - Privacy: privacy.md
+  - Open the tool: https://johnp1732.github.io/task-route-builder/app/
+
+markdown_extensions:
+  - admonition
+  - tables
+  - attr_list
