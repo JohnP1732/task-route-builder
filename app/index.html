@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task route builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#23282d);--ink:light-dark(#111416,#eef1f3);--mute:light-dark(#4a535b,#a7b0b8);--line:light-dark(#b9c1c8,#3a4148);--red:#e8251a;--field:light-dark(#ffffff,#101315)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+section{margin-top:22px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input[type=text],input[type=number],textarea{width:100%;font:16px/1.4 Inter,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea{min-height:150px;resize:vertical}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;font:600 16px Inter,sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;text-decoration:none}
+button.go,.btn.go{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.small{font-size:13px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;justify-content:space-between;align-items:end;gap:12px;border-bottom:3px solid var(--ink);padding-bottom:10px}
+header h1{font-size:34px}
+#homeBtn{min-height:36px;font-size:14px}
+</style>
+<header>
+  <h1>Task route builder</h1>
+  <button id="homeBtn" type="button">Home settings</button>
+</header>
+
+<style>
+#settings{background:var(--panel);border-radius:10px;padding:4px 14px 14px;margin-top:14px}
+#settings[hidden]{display:none}
+</style>
+<div id="settings" hidden>
+  <label for="home">Default home address</label>
+  <input id="home" type="text" autocomplete="street-address" placeholder="Street, city, state ZIP">
+  <label for="cushion">Parking cushion (minutes before start)</label>
+  <input id="cushion" type="number" min="0" max="120" step="5" value="15" inputmode="numeric">
+  <div class="row"><button id="saveHome" class="go" type="button">Save</button><span id="homeMsg" class="small" style="align-self:center"></span></div>
+  <p class="small">Saved only in this browser on this phone. Nothing is sent anywhere.</p>
+</div>
+
+<style>
+.board{background:var(--panel);border-radius:12px;padding:16px}
+.board h2{font-size:22px;margin-bottom:6px}
+.big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
+.big b{font:700 44px/1 "Inter Tight",sans-serif;color:var(--red)}
+.legs{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.legs li{background:var(--bg);border-radius:10px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.legs .n{font:600 13px Inter;color:var(--mute)}
+.legs .t{font-weight:600;overflow-wrap:anywhere}
+.legs .off{opacity:.55}
+#copyText{min-height:120px;font-size:14px;margin-top:12px}
+</style>
+<section id="result" hidden>
+  <div class="board">
+    <h2 id="jobTitle"></h2>
+    <div id="jobMeta" class="small"></div>
+    <div class="big"><span>Arrive by</span><b id="arriveBy">—</b></div>
+    <div class="small">In Google Maps, set the departure option to <strong>Arrive by</strong> at this time to see when to leave.</div>
+    <ul class="legs" id="legs"></ul>
+    <textarea id="copyText" readonly aria-label="Routes as text"></textarea>
+    <div class="row">
+      <button id="copyBtn" class="go" type="button">Copy all</button>
+      <button id="shareBtn" type="button" hidden>Share</button>
+      <a id="mailBtn" class="btn" hidden>Email draft</a>
+      <span id="copyMsg" class="small" style="align-self:center"></span>
+    </div>
+  </div>
+</section>
+
+<style>
+.start{display:flex;flex-wrap:wrap;gap:8px}
+.start input{position:absolute;opacity:0}
+.start label{margin:0;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:500;font-size:15px}
+.start input:checked+label{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.start input:focus-visible+label{outline:3px solid var(--red);outline-offset:2px}
+.check{display:flex;gap:8px;align-items:center;font-weight:500;margin-top:10px}
+.check input{width:22px;height:22px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.fields .wide{grid-column:1/-1}
+.miss{border-color:var(--red)!important}
+.missnote{color:var(--red);font-size:13px;font-weight:600}
+</style>
+<section>
+  <h2 style="font-size:20px">1. Start from</h2>
+  <div class="start" role="radiogroup" aria-label="Start location">
+    <input type="radio" name="start" id="sHome" value="home" checked><label for="sHome">Home</label>
+    <input type="radio" name="start" id="sCur" value="current"><label for="sCur">Current location</label>
+    <input type="radio" name="start" id="sOther" value="other"><label for="sOther">Other address</label>
+  </div>
+  <div id="otherWrap" hidden>
+    <label for="other">Start address</label>
+    <input id="other" type="text" placeholder="Street, city, state ZIP">
+    <label class="check"><input type="checkbox" id="saveOther"> Save as my default home</label>
+  </div>
+  <p id="homeShow" class="small"></p>
+</section>
+
+<section>
+  <h2 style="font-size:20px">2. Paste the task details</h2>
+  <textarea id="paste" placeholder="Task Number: AB123456&#10;Date: Saturday December 19, 2026&#10;Arrival Time: 10:00 AM&#10;Where: 100 First St, Houston, TX 77001 to 200 Second St, Houston, TX 77002&#10;Hands: Your name"></textarea>
+  <div class="row"><button id="readBtn" class="go" type="button">Read details</button></div>
+</section>
+
+<section id="check" hidden>
+  <h2 style="font-size:20px">3. Check, then build</h2>
+  <p id="missMsg" class="missnote" hidden></p>
+  <div class="fields">
+    <div><label for="fTask">Task number</label><input id="fTask" type="text"></div>
+    <div><label for="fHands">Hands</label><input id="fHands" type="text"></div>
+    <div><label for="fDate">Date</label><input id="fDate" type="text"></div>
+    <div><label for="fTime">Start time</label><input id="fTime" type="text" placeholder="6:30 PM"></div>
+    <div class="wide"><label for="fLoc1">Location 1</label><input id="fLoc1" type="text"></div>
+    <div class="wide"><label for="fLoc2">Location 2 (optional)</label><input id="fLoc2" type="text"></div>
+  </div>
+  <div class="row"><button id="buildBtn" class="go" type="button">Build routes</button></div>
+</section>
+
+<style>
+#endBtn{width:100%;margin-top:28px;border-color:var(--red);color:var(--red)}
+#endBtn.arm{background:var(--red);color:#fff}
+</style>
+<button id="endBtn" type="button">End task</button>
+<p class="small">End task clears this job from the page. Your home address stays saved.</p>
+<p class="small"><a href="../" style="color:inherit">How this works</a></p>
+
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const K={home:'trr.home',cush:'trr.cushion',job:'trr.job'};
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const set=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const F=['fTask','fHands','fDate','fTime','fLoc1','fLoc2'];
+
+const home=()=>(get(K.home)||'').trim();
+const cushion=()=>{const n=parseInt(get(K.cush),10);return isNaN(n)?15:n};
+const startMode=()=>document.querySelector('input[name=start]:checked').value;
+
+function showHome(){
+  const h=home();
+  $('homeShow').textContent=h?'Home: '+h:'No home address saved yet. Tap Home settings.';
+  $('home').value=h;$('cushion').value=cushion();
+}
+
+$('homeBtn').addEventListener('click',()=>{$('settings').hidden=!$('settings').hidden});
+$('saveHome').addEventListener('click',()=>{
+  set(K.home,$('home').value.trim()||null);
+  const c=parseInt($('cushion').value,10);set(K.cush,isNaN(c)?'15':String(c));
+  $('homeMsg').textContent='Saved';setTimeout(()=>$('homeMsg').textContent='',1500);
+  showHome();saveJob();
+});
+document.querySelectorAll('input[name=start]').forEach(r=>r.addEventListener('change',()=>{$('otherWrap').hidden=startMode()!=='other';saveJob()}));
+
+// Parse labelled email text
+function field(text,label){
+  const m=text.match(new RegExp('^\\s*'+label+'\\s*:[ \\t]*(.*)$','im'));
+  return m?m[1].trim():'';
+}
+function splitWhere(w){
+  if(!w)return['',''];
+  let m=w.match(/^(.*?\b\d{5}(?:-\d{4})?)\s+to\s+(.+)$/i);
+  if(!m)m=w.match(/^(.*?)\s+to\s+(\d.+)$/i);
+  return m?[m[1].trim(),m[2].trim()]:[w.trim(),''];
+}
+function parse(text){
+  let where=field(text,'Where');
+  if(!where){
+    const zips=text.match(/\d+[^\n]*?,\s*[A-Z]{2}\s+\d{5}/g)||[];
+    where=zips.slice(0,2).join(' to ');
+  }
+  const [a,b]=splitWhere(where);
+  return{fTask:field(text,'Task Number'),fHands:field(text,'Hands'),fDate:field(text,'Date'),fTime:field(text,'Arrival Time'),fLoc1:a,fLoc2:b};
+}
+
+function flagMissing(){
+  const need={fDate:'date',fTime:'start time',fLoc1:'location'};
+  const miss=[];
+  for(const id in need){const e=!$(id).value.trim();$(id).classList.toggle('miss',e);if(e)miss.push(need[id])}
+  $('missMsg').hidden=!miss.length;
+  $('missMsg').textContent=miss.length?'Not in the pasted text: '+miss.join(', ')+'. Check the app and fill in.':'';
+}
+
+$('readBtn').addEventListener('click',()=>{
+  const p=parse($('paste').value);
+  F.forEach(id=>$(id).value=p[id]||'');
+  $('check').hidden=false;flagMissing();saveJob();
+  $('check').scrollIntoView({behavior:'smooth',block:'start'});
+});
+F.forEach(id=>$(id).addEventListener('input',()=>{flagMissing();saveJob()}));
+
+// Time
+function parseTime(s){
+  const m=(s||'').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?/i);
+  if(!m)return null;
+  let h=+m[1],mi=+(m[2]||0);const ap=(m[3]||'').toLowerCase();
+  if(ap==='p'&&h<12)h+=12;if(ap==='a'&&h===12)h=0;
+  if(h>23||mi>59)return null;return h*60+mi;
+}
+function fmt(min){min=((min%1440)+1440)%1440;let h=Math.floor(min/60),m=min%60;const ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+String(m).padStart(2,'0')+' '+ap}
+
+const url=(o,d)=>'https://www.google.com/maps/dir/?api=1'+(o?'&origin='+encodeURIComponent(o):'')+'&destination='+encodeURIComponent(d)+'&travelmode=driving';
+
+function build(){
+  const mode=startMode();
+  let start='';
+  if(mode==='home')start=home();
+  if(mode==='other'){start=$('other').value.trim();if($('saveOther').checked&&start){set(K.home,start);showHome()}}
+  const h=home()||(mode==='other'?start:'');
+  const l1=$('fLoc1').value.trim(),l2=$('fLoc2').value.trim(),last=l2||l1;
+  const t=parseTime($('fTime').value);
+  const arrive=t==null?'—':fmt(t-cushion());
+  const startName=mode==='current'?'Current location':mode==='home'?'Home':'Start';
+  const legs=[];
+  if(mode==='home'&&!start)legs.push({n:'Leg 1',t:'Home to '+l1,u:null,why:'Save a home address first'});
+  else legs.push({n:'Leg 1',t:startName+' to '+l1,u:url(start,l1)});
+  if(l2)legs.push({n:'Leg 2',t:l1+' to '+l2,u:url(l1,l2)});
+  legs.push(h?{n:'Leg '+(legs.length+1),t:last+' to Home',u:url(last,h)}:{n:'Leg '+(legs.length+1),t:last+' to Home',u:null,why:'Save a home address first'});
+
+  const task=$('fTask').value.trim(),date=$('fDate').value.trim(),time=$('fTime').value.trim(),hands=$('fHands').value.trim();
+  $('jobTitle').textContent=(task?'Task '+task:'Task')+(date?' · '+date:'');
+  $('jobMeta').textContent=[time&&'Starts '+time,hands&&'Hands: '+hands].filter(Boolean).join(' · ');
+  $('arriveBy').textContent=arrive;
+  $('legs').innerHTML=legs.map(g=>'<li'+(g.u?'':' class="off"')+'><div><div class="n">'+esc(g.n)+'</div><div class="t">'+esc(g.t)+'</div>'+(g.why?'<div class="small">'+esc(g.why)+'</div>':'')+'</div>'+(g.u?'<a class="btn go" target="_blank" rel="noopener" href="'+esc(g.u)+'">Open</a>':'')+'</li>').join('');
+
+  const lines=[(task?'Task '+task:'Task')+(date?' - '+date:'')+(time?', '+time:''),'Arrive by: '+arrive,''];
+  legs.forEach(g=>{lines.push(g.n+' - '+g.t);lines.push(g.u||'(no link: '+g.why+')');lines.push('')});
+  const txt=lines.join('\n').trim();
+  $('copyText').value=txt;
+  const mail='mailto:?subject='+encodeURIComponent('Routes '+(task||'')+' '+(date||''))+'&body='+encodeURIComponent(txt);
+  $('mailBtn').href=mail;
+  $('result').hidden=false;
+  return txt;
+}
+
+$('buildBtn').addEventListener('click',()=>{build();saveJob(true);window.scrollTo({top:0,behavior:'smooth'})});
+
+$('copyBtn').addEventListener('click',async()=>{
+  const t=$('copyText');
+  try{await navigator.clipboard.writeText(t.value);$('copyMsg').textContent='Copied'}
+  catch(e){t.focus();t.select();try{document.execCommand('copy');$('copyMsg').textContent='Copied'}catch(_){$('copyMsg').textContent='Text selected. Copy it from the box.'}}
+  setTimeout(()=>$('copyMsg').textContent='',2000);
+});
+
+// Share and email work when the page runs on its own (GitHub Pages); hidden inside embedded previews
+const standalone=(()=>{try{return window.self===window.top}catch(e){return false}})();
+if(standalone){
+  $('mailBtn').hidden=false;
+  if(navigator.share){$('shareBtn').hidden=false;$('shareBtn').addEventListener('click',()=>{navigator.share({title:'Task routes',text:$('copyText').value}).catch(()=>{})})}
+}
+
+// Keep current job through reloads
+function saveJob(built){
+  const j={mode:startMode(),other:$('other').value,paste:$('paste').value,checkOpen:!$('check').hidden,built:built||!$('result').hidden};
+  F.forEach(id=>j[id]=$(id).value);
+  set(K.job,JSON.stringify(j));
+}
+$('other').addEventListener('input',()=>saveJob());
+$('paste').addEventListener('input',()=>saveJob());
+function loadJob(){
+  let j=null;try{j=JSON.parse(get(K.job)||'null')}catch(e){}
+  if(!j)return;
+  const r=document.querySelector('input[name=start][value="'+j.mode+'"]');if(r)r.checked=true;
+  $('otherWrap').hidden=startMode()!=='other';
+  $('other').value=j.other||'';$('paste').value=j.paste||'';
+  F.forEach(id=>$(id).value=j[id]||'');
+  if(j.checkOpen){$('check').hidden=false;flagMissing()}
+  if(j.built)build();
+}
+
+// End task: tap twice
+let armT=null;
+$('endBtn').addEventListener('click',()=>{
+  const b=$('endBtn');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Tap again to clear this job';armT=setTimeout(()=>{b.classList.remove('arm');b.textContent='End task'},4000);return}
+  clearTimeout(armT);set(K.job,null);
+  $('paste').value='';$('other').value='';$('saveOther').checked=false;F.forEach(id=>$(id).value='');
+  $('sHome').checked=true;$('otherWrap').hidden=true;$('check').hidden=true;$('result').hidden=true;
+  b.classList.remove('arm');b.textContent='End task';window.scrollTo({top:0});
+});
+
+showHome();loadJob();
+}
+</script>
+</body>
+</html>
